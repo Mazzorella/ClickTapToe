@@ -4,10 +4,9 @@ These items are deferred for future firmware and hardware revisions.
 
 ## Software
 
-- Continue PMW3610 motion detection and reset retry. The current firmware
-  uses SPI reset. The input hub already routes a hardware reset line for this
-  work. The local PMW3610 driver checkout has a stash named
-  `clicktaptoe-pmw-reset-retry-work`.
+- Validate PMW3610 recovery when the XIAO boots with the slipper cable
+  unplugged: plug it in afterward and check the pointer resumes in the right
+  direction. Cable replug while running is already validated.
 
 ## Hardware
 

@@ -61,8 +61,9 @@ The AS5600 connects to `J5` on the hub using a STEMMA QT / Qwiic cable with
 | 3 | SDA |
 | 4 | SCL |
 
-The AS5600 uses fixed I2C address `0x36`. The current firmware sets
-`triggers-per-rotation = <24>` for the scroll wheel.
+The AS5600 uses fixed I2C address `0x36`. The firmware reports the wheel as
+direct scroll input with `steps-per-rotation = <48>` (one scroll notch per
+7.5 degrees).
 
 ## Current Pointing Input
 
@@ -76,7 +77,7 @@ The current firmware supports PMW3610 pointing from the mouse pointer module ove
 | SPI data | `D10` / `P1.15` | `SDIO` | `4` / blue | Board routed |
 | Chip select | `D9` / `P1.14` | `nCS` | `5` / white-blue | Board routed |
 | Motion interrupt | `D7` / `P1.12` | `MOTION` | `7` / white-brown | Board routed |
-| Sensor reset | `D6` | `nRESET` | `8` / brown | Board routed; current firmware uses SPI/software reset |
+| Sensor reset | `D6` | `nRESET` | `8` / brown | Board routed; firmware pulses it at each sensor init |
 
 The mouse pointer module connects to the input hub through an 8P8C modular jack
 used as a ClickTapToe sensor cable, not Ethernet. The cable pairing is:
@@ -91,6 +92,5 @@ used as a ClickTapToe sensor cable, not Ethernet. The cable pairing is:
 The PMW3610 orientation is corrected in firmware with `swap-xy` and `invert-y`.
 The mouse pointer board routes `nRESET` over RJ45, and the input hub connects it
 to XIAO `D6`. The input hub also provides a 10k pull-up to `3V3` on the
-active-low `MOTION` interrupt line. This validated firmware build keeps the
-original PMW3610 driver behavior and relies on SPI/software reset; D6 is routed
-for a later hardware-reset recovery update.
+active-low `MOTION` interrupt line. The firmware pulses `nRESET` on D6 before
+each PMW3610 init, including the re-init after the sensor cable is replugged.

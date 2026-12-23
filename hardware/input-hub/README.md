@@ -28,7 +28,7 @@ the AS5600 scroll sensor, and SPI for the PMW3610 pointer.
 | `D3` | Future footswitch / TTS / spare input | Test direct GPIO input, emits volume up |
 | `D4` | AS5600 I2C bus | Implemented as `&xiao_i2c` |
 | `D5` | AS5600 I2C bus | Implemented as `&xiao_i2c` |
-| `D6` | PMW3610 `nRESET` | Routed on the board. Firmware uses SPI reset. |
+| `D6` | PMW3610 `nRESET` | Routed on the board. Firmware pulses it at each sensor init. |
 | `D7` | PMW3610 `MOTION` | Implemented as PMW3610 interrupt |
 | `D8` / `P1.13` | PMW3610 `SCLK` | Implemented |
 | `D9` / `P1.14` | PMW3610 `nCS` | Implemented |
@@ -66,8 +66,8 @@ side. The mouse pointer board only adds a local 100 ohm series resistor on
 
 `MOTION` is active-low and is handled by firmware on XIAO `D7`; the board also
 has a 10k pull-up to `3V3` on that line.
-`nRESET` is routed from RJ45 pin 8 to XIAO `D6`. The current firmware initializes
-the PMW3610 through SPI reset.
+`nRESET` is routed from RJ45 pin 8 to XIAO `D6`. The firmware pulses it, then
+sends the SPI reset, each time it initializes the PMW3610.
 
 ## Online Review
 
