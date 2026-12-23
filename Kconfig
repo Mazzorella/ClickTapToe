@@ -3,15 +3,16 @@ menuconfig CLICKTAPTOE_AS5600_SCROLL
     default y
     depends on DT_HAS_CLICKTAPTOE_AS5600_SCROLL_ENABLED
     depends on I2C
+    depends on INPUT
     help
-      Enable the AS5600 magnetic angle sensor as a ZMK rotation sensor for
-      ClickTapToe scrolling.
+      Enable the AS5600 magnetic angle sensor as the ClickTapToe scroll
+      wheel. It reports INPUT_REL_WHEEL events to a ZMK input listener.
 
 if CLICKTAPTOE_AS5600_SCROLL
 
 config CLICKTAPTOE_AS5600_SCROLL_INIT_PRIORITY
     int "ClickTapToe AS5600 scroll initialization priority"
-    default SENSOR_INIT_PRIORITY
+    default INPUT_INIT_PRIORITY
 
 module = CLICKTAPTOE_AS5600_SCROLL
 module-str = CLICKTAPTOE_AS5600_SCROLL
@@ -54,3 +55,5 @@ module-str = CLICKTAPTOE_STATUS_LED
 source "${ZEPHYR_BASE}/subsys/logging/Kconfig.template.log_config"
 
 endif
+
+rsource "src/pmw3610/Kconfig"

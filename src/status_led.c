@@ -8,8 +8,6 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/i2c.h>
-#include <zephyr/drivers/sensor.h>
-#include <zephyr/drivers/spi.h>
 #include <zephyr/init.h>
 #include <zephyr/input/input.h>
 #include <zephyr/kernel.h>
@@ -20,7 +18,10 @@
 
 #include <zmk/event_manager.h>
 #include <zmk/events/position_state_changed.h>
-#include <zmk/events/sensor_event.h>
+
+#if IS_ENABLED(CONFIG_PMW3610_ALT)
+#include <pmw3610_alt.h>
+#endif
 
 LOG_MODULE_REGISTER(clicktaptoe_status_led, CONFIG_CLICKTAPTOE_STATUS_LED_LOG_LEVEL);
 
@@ -35,10 +36,6 @@ LOG_MODULE_REGISTER(clicktaptoe_status_led, CONFIG_CLICKTAPTOE_STATUS_LED_LOG_LE
 #define AS5600_NODE DT_NODELABEL(scroll_as5600)
 #define PMW3610_NODE DT_NODELABEL(pmw3610)
 #define AS5600_STATUS_REGISTER 0x0B
-#define PMW3610_PRODUCT_ID_REGISTER 0x00
-#define PMW3610_PRODUCT_ID 0x3E
-#define PMW3610_SPI_MODE (SPI_OP_MODE_MASTER | SPI_WORD_SET(8) | SPI_MODE_CPOL | SPI_MODE_CPHA |   \
-                          SPI_TRANSFER_MSB)
 
 #if HAS_STATUS_LEDS
 
@@ -47,9 +44,6 @@ static const struct gpio_dt_spec green_led = GPIO_DT_SPEC_GET(GREEN_LED_NODE, gp
 static const struct gpio_dt_spec blue_led = GPIO_DT_SPEC_GET(BLUE_LED_NODE, gpios);
 #if DT_NODE_HAS_STATUS(AS5600_NODE, okay)
 static const struct i2c_dt_spec as5600_i2c = I2C_DT_SPEC_GET(AS5600_NODE);
-#endif
-#if DT_NODE_HAS_STATUS(PMW3610_NODE, okay)
-static const struct spi_dt_spec pmw3610_spi = SPI_DT_SPEC_GET(PMW3610_NODE, PMW3610_SPI_MODE, 0);
 #endif
 
 static struct k_work_delayable health_check_work;
@@ -91,29 +85,12 @@ static bool required_devices_ready(void) {
     }
 #endif
 
-#if DT_NODE_HAS_STATUS(PMW3610_NODE, okay)
-    if (!spi_is_ready_dt(&pmw3610_spi)) {
-        LOG_WRN("PMW3610 SPI bus is not ready");
-        return false;
-    }
-
-    uint8_t reg = PMW3610_PRODUCT_ID_REGISTER;
-    uint8_t product_id = 0;
-    const struct spi_buf tx_buf = {.buf = &reg, .len = sizeof(reg)};
-    const struct spi_buf_set tx = {.buffers = &tx_buf, .count = 1};
-    struct spi_buf rx_buf[] = {
-        {.buf = NULL, .len = sizeof(reg)},
-        {.buf = &product_id, .len = sizeof(product_id)},
-    };
-    const struct spi_buf_set rx = {.buffers = rx_buf, .count = ARRAY_SIZE(rx_buf)};
-    int pmw_err = spi_transceive_dt(&pmw3610_spi, &tx, &rx);
-    if (pmw_err) {
-        LOG_WRN("PMW3610 pointer device probe failed: %d", pmw_err);
-        return false;
-    }
-
-    if (product_id != PMW3610_PRODUCT_ID) {
-        LOG_WRN("PMW3610 pointer product id mismatch: 0x%02x", product_id);
+#if DT_NODE_HAS_STATUS(PMW3610_NODE, okay) && IS_ENABLED(CONFIG_PMW3610_ALT)
+    /* The driver checks the sensor itself and re-initializes it after a
+     * replug, so report its state instead of probing the SPI bus here.
+     */
+    if (!pmw3610_alt_is_ready(DEVICE_DT_GET(PMW3610_NODE))) {
+        LOG_DBG("PMW3610 pointer is not ready");
         return false;
     }
 #endif
@@ -169,29 +146,8 @@ static void pulse_activity_led(void) {
                       K_MSEC(CONFIG_CLICKTAPTOE_STATUS_LED_ACTIVITY_PULSE_MS));
 }
 
-static bool sensor_event_has_value(const struct zmk_sensor_event *event) {
-    for (int i = 0; i < event->channel_data_size; i++) {
-        struct sensor_value value = event->channel_data[i].value;
-
-        if (value.val1 != 0 || value.val2 != 0) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
 static int status_led_event_listener(const zmk_event_t *eh) {
-    const struct zmk_position_state_changed *position_event = as_zmk_position_state_changed(eh);
-
-    if (position_event != NULL) {
-        pulse_activity_led();
-        return ZMK_EV_EVENT_BUBBLE;
-    }
-
-    const struct zmk_sensor_event *sensor_event = as_zmk_sensor_event(eh);
-
-    if (sensor_event != NULL && sensor_event_has_value(sensor_event)) {
+    if (as_zmk_position_state_changed(eh) != NULL) {
         pulse_activity_led();
     }
 
@@ -200,7 +156,16 @@ static int status_led_event_listener(const zmk_event_t *eh) {
 
 ZMK_LISTENER(clicktaptoe_status_led, status_led_event_listener);
 ZMK_SUBSCRIPTION(clicktaptoe_status_led, zmk_position_state_changed);
-ZMK_SUBSCRIPTION(clicktaptoe_status_led, zmk_sensor_event);
+
+#if DT_NODE_HAS_STATUS(AS5600_NODE, okay)
+static void as5600_input_callback(struct input_event *event, void *user_data) {
+    if (event->type == INPUT_EV_REL && event->value != 0) {
+        pulse_activity_led();
+    }
+}
+
+INPUT_CALLBACK_DEFINE(DEVICE_DT_GET(AS5600_NODE), as5600_input_callback, NULL);
+#endif
 
 #if DT_NODE_HAS_STATUS(PMW3610_NODE, okay)
 static void pmw3610_input_callback(struct input_event *event, void *user_data) {

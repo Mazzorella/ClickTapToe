@@ -6,6 +6,19 @@ The format is based on Keep a Changelog, and this project uses semantic versioni
 
 ## [Unreleased]
 
+### Firmware
+
+- Keep the PMW3610 driver in this repository instead of fetching
+  badjeff/zmk-pmw3610-driver.
+- Re-initialize the PMW3610 automatically when the slipper cable is replugged
+  or the sensor is missing at boot, so the pointer no longer moves in the wrong
+  direction until the XIAO reboots.
+- Pulse the PMW3610 `nRESET` line on XIAO `D6` at each sensor init.
+- Report the AS5600 scroll wheel as direct scroll input instead of a ZMK
+  sensor-rotate binding. Spinning the wheel fast overflowed ZMK's behavior
+  queue and dropped scroll releases, which left the host scrolling until the
+  XIAO rebooted.
+
 ### Hardware
 
 - Add optional pedal jack normal-contact grounding jumpers (JP1 and JP2) to

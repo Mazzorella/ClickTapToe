@@ -92,7 +92,7 @@ Use a safe desktop target for click testing, such as an empty Finder window or b
 
 If macOS does not immediately recognize the updated HID device, unplug and reconnect the XIAO BLE.
 If an old Bluetooth name appears after flashing, remove the cached Bluetooth entry from the host. This firmware build disables ZMK BLE.
-If the PMW3610 does not move the pointer after flashing, power-cycle the XIAO once. The input hub physically routes PMW3610 `nRESET` on XIAO `D6` / RJ45 pin 8, but the current firmware still relies on SPI/software reset and does not drive that reset line yet.
+The firmware re-initializes the PMW3610 by itself. If the slipper cable is unplugged, or the sensor is missing at boot, the status LED blinks red and the pointer stops. Once the sensor answers again, the firmware resets it through `nRESET` on XIAO `D6` / RJ45 pin 8, restores its orientation and resolution, and the pointer resumes within a couple of seconds.
 
 ## Local Build Notes
 
@@ -105,7 +105,6 @@ One common local layout is to keep this repository next to a ZMK firmware checko
 ```text
 projects/
   zmk/
-  zmk-pmw3610-driver/
   ClickTapToe/
 ```
 
@@ -126,16 +125,8 @@ west update
 
 Restart the devcontainer after `west update` completes.
 
-Clone the PMW3610 driver module where the `Makefile` can find it. Check out the
-revision pinned in [config/west.yml](config/west.yml) so the driver matches the
-one used by GitHub Actions:
-
-```sh
-git clone https://github.com/badjeff/zmk-pmw3610-driver /workspaces/zmk-pmw3610-driver
-git -C /workspaces/zmk-pmw3610-driver checkout --detach 44b4a76b74d293a93cec4ccb7e04cb8d29c10f93
-```
-
-After that, run the build commands from this repository:
+The PMW3610 driver is part of this repository, in [src/pmw3610](src/pmw3610),
+so no other module is needed. Run the build commands from this repository:
 
 ```sh
 make build
@@ -168,11 +159,5 @@ The wrapped `west` command has this shape:
 west build -d "/path/to/this-repo/build/clicktaptoe" -b "xiao_ble//zmk" -- \
   -DSHIELD=clicktaptoe \
   -DZMK_CONFIG="/path/to/this-repo/config" \
-  -DZMK_EXTRA_MODULES="/path/to/this-repo;/path/to/zmk-pmw3610-driver"
-```
-
-By default, the `Makefile` expects the PMW3610 driver module at `../zmk-pmw3610-driver`. Override `PMW3610_MODULE` if your checkout path differs:
-
-```sh
-make uf2 PMW3610_MODULE=/path/to/zmk-pmw3610-driver
+  -DZMK_EXTRA_MODULES="/path/to/this-repo"
 ```
